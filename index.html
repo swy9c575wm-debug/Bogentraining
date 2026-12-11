@@ -82,6 +82,11 @@ nav button[aria-current=page]{color:var(--accent);font-weight:600}
   padding:10px 16px;border-radius:999px;font-weight:600;z-index:9}
 .empty{padding:28px 16px;text-align:center;display:flex;flex-direction:column;gap:6px}
 .banner{font-size:.8rem;color:var(--muted);background:var(--surface2);border-radius:10px;padding:8px 12px}
+
+.btn.small{padding:9px 12px;width:auto;font-size:.85rem}
+input[type=text],input[type=number],input:not([type]){background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;min-width:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:.8rem;color:var(--muted)}
 </style>
 
 <main id="app" aria-live="polite"></main>
@@ -90,9 +95,9 @@ nav button[aria-current=page]{color:var(--accent);font-weight:600}
 
 <script>
 "use strict";
-/* ---------- Stammdaten (aus der Swift-App übernommen) ---------- */
+/* ---------- Vorlage: sechs vorbelegte Bögen ---------- */
 const A=(name,spine,length,pointGrains,totalGrains,notes)=>({name,spine,length,pointGrains,totalGrains,notes});
-const BOWS=[
+const TEMPLATE_BOWS=[
  {id:"lark",name:"White Feather LARK 21″",type:"ILF-Recurve",length:"64″",nominalWeight:"40 lb",measuredWeight:"44–46# auf den Fingern",braceHeight:"8–8,25″",minimumGPP:"6,5",string:"Nicht hinterlegt",
   arrows:[A("Skylon Frontier","500","30″",125,339.5,"Natürliche Federn")]},
  {id:"mohawk",name:"Bodnik Mohawk",type:"Take-down-Recurve",length:"62″",nominalWeight:"45 lb",measuredWeight:"46–48# auf den Fingern",braceHeight:"7,8–8,2″",minimumGPP:"7",string:"14-strang Flämisch",
@@ -106,33 +111,32 @@ const BOWS=[
  {id:"hunter",name:"BlackHunter",type:"Take-down-Recurve",length:"60″",nominalWeight:"50 lb",measuredWeight:"53–55# auf den Fingern",braceHeight:"7,5–8″",minimumGPP:"7",string:"16-strang Flämisch",
   arrows:[A("Bentwood","400","30,5″",125,402.2,"Parabolische Naturfedern")]}
 ];
-const bowById=id=>BOWS.find(b=>b.id===id);
+const copyTemplate=()=>JSON.parse(JSON.stringify(TEMPLATE_BOWS));
 
-/* ---------- Zustand und Speicherung ---------- */
-let sessions=[], tab="home", view=null, confirmDel=null, storageNote="", dateEdited=false;
+/* ---------- Zustand und Speicherung (nur auf diesem Gerät) ---------- */
+const KEY="bogenmanager-data-v2", OLD="bogenmanager-sessions";
+let data={profile:null,bows:[],sessions:[]};
+let tab="home", view=null, confirmId=null, dateEdited=false, storageOk=true;
 const DEFAULT={bowId:"",date:"",distance:20,arrows:30,ends:10,duration:60,hits:0,group:3,tech:3,control:3,fatigue:2,comfort:3,setup:"",notes:""};
 let form={...DEFAULT};
-const LS="bogenmanager-sessions";
 
-function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||"[]")}catch{return []}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify(sessions))}catch{}}
-function sortSessions(){sessions.sort((a,b)=>b.date-a.date)}
-
-async function initStore(){
-  sessions=lsLoad(); sortSessions(); storageNote=""; render();
+function load(){
+  try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&Array.isArray(d.bows)){data={profile:d.profile||null,bows:d.bows,sessions:d.sessions||[]};sortSessions();return}}}catch{}
+  try{const o=JSON.parse(localStorage.getItem(OLD)||"[]");if(Array.isArray(o)&&o.length){data.sessions=o;sortSessions()}}catch{}
 }
-async function saveSession(s){
-  sessions.unshift(s); sortSessions(); lsSave();
-}
-async function removeSession(id){
-  sessions=sessions.filter(s=>s.id!==id); lsSave();
-}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));storageOk=true}catch{storageOk=false}}
+function sortSessions(){data.sessions.sort((a,b)=>b.date-a.date)}
+const bowById=id=>data.bows.find(b=>b.id===id);
+const bowName=s=>bowById(s.bowId)?.name||s.bowName||"Unbekannter Bogen";
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));
 
 /* ---------- Hilfen ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=(t,long)=>new Date(t).toLocaleString("de-DE",long?{dateStyle:"long",timeStyle:"short"}:{dateStyle:"medium",timeStyle:"short"});
 const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
 const num=(n,d=1)=>n.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});
+const parseNum=v=>{const n=parseFloat(String(v).replace(",","."));return Number.isFinite(n)?n:0};
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():""};
 function toast(t){const e=document.getElementById("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2400)}
 const ICONS={
  home:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
@@ -140,60 +144,93 @@ const ICONS={
  add:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
  log:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>'};
 const TABS=[["home","Übersicht"],["bows","Bögen"],["add","Training"],["log","Verlauf"]];
+const kv=(k,v)=>`<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+function field(id,label,value,ph="",mode=""){return `<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" value="${esc(value)}" placeholder="${esc(ph)}" autocomplete="off"${mode?` inputmode="${mode}"`:""}></div>`}
 
 /* ---------- Ansichten ---------- */
-const kv=(k,v)=>`<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+function vOnboarding(){
+  return `<div><div class="eyebrow">BogenManager</div><h1>Willkommen</h1><p class="muted" style="margin:6px 0 0">Richte dein Profil ein. Alle Daten bleiben auf diesem Gerät.</p></div>
+  <div class="card">${field("ob-name","Dein Name","","z. B. Anna")}
+    <div class="hint">Du kannst Name, Bögen und Pfeilsetups später jederzeit ändern.</div></div>
+  <div class="sec">Womit möchtest du starten?</div>
+  <button class="btn" data-start="template">Mit 6 vorbelegten Beispielbögen starten</button>
+  <button class="btn ghost" data-start="empty">Leer starten und eigene Bögen anlegen</button>
+  <div class="sec">Schon eine Sicherung?</div>
+  <label class="btn ghost" for="import" style="text-align:center;display:block;cursor:pointer">Sicherung importieren</label>
+  <input type="file" id="import" accept=".json,application/json" hidden>`;
+}
 
 function vHome(){
-  const arrows=sessions.reduce((a,s)=>a+s.arrows,0);
-  const avg=sessions.length?sessions.reduce((a,s)=>a+s.control,0)/sessions.length:0;
-  const last=sessions[0];
-  return `<div><div class="eyebrow">BogenManager</div><h1>Dein Trainingscockpit</h1><p class="muted" style="margin:6px 0 0">Material, Training und Entwicklung an einem Ort.</p></div>
+  const arrows=data.sessions.reduce((a,s)=>a+s.arrows,0);
+  const avg=data.sessions.length?data.sessions.reduce((a,s)=>a+s.control,0)/data.sessions.length:0;
+  const last=data.sessions[0], n=data.profile.name;
+  return `<div><div class="eyebrow">BogenManager</div><h1>${n?esc(n)+" – dein Trainingscockpit":"Dein Trainingscockpit"}</h1><p class="muted" style="margin:6px 0 0">Material, Training und Entwicklung an einem Ort.</p></div>
   <div class="grid">
-    <div class="metric"><b>${BOWS.length}</b><span>Bögen</span></div>
-    <div class="metric"><b>${sessions.length}</b><span>Einheiten</span></div>
+    <div class="metric"><b>${data.bows.length}</b><span>Bögen</span></div>
+    <div class="metric"><b>${data.sessions.length}</b><span>Einheiten</span></div>
     <div class="metric"><b>${arrows}</b><span>Pfeile</span></div>
-    <div class="metric"><b>${sessions.length?num(avg)+"/5":"–"}</b><span>Ø Kontrolle</span></div>
+    <div class="metric"><b>${data.sessions.length?num(avg)+"/5":"–"}</b><span>Ø Kontrolle</span></div>
   </div>
   <div class="card"><h3>Zuletzt trainiert</h3>${last?`
-    <div style="font-weight:600">${esc(bowById(last.bowId)?.name||"Unbekannter Bogen")}</div>
+    <div style="font-weight:600">${esc(bowName(last))}</div>
     <div class="muted small">${fmt(last.date)}</div>
     <div>${last.arrows} Pfeile · ${last.distance} m · ${last.duration} Min.</div>`:
     `<div class="muted">Noch keine Trainingseinträge. Erfasse deine erste Einheit über „Training“.</div>`}</div>
-  <div class="card"><h3>Deine sechs Bögen</h3>${BOWS.map(b=>`<div class="row"><div><div style="font-weight:600">${esc(b.name)}</div><div class="muted small">${esc(b.length)} · ${esc(b.measuredWeight)}</div></div><div class="accent small" style="white-space:nowrap">${b.arrows.length} Pfeilsets</div></div>`).join("")}</div>
+  <div class="card"><h3>${data.bows.length===1?"Dein Bogen":"Deine Bögen"}</h3>${data.bows.length?data.bows.map(b=>`<div class="row"><div><div style="font-weight:600">${esc(b.name)}</div><div class="muted small">${esc(b.length)} · ${esc(b.measuredWeight)}</div></div><div class="accent small" style="white-space:nowrap">${b.arrows.length} Pfeilsets</div></div>`).join(""):`<div class="muted">Noch kein Bogen angelegt. Das geht unter „Bögen“.</div>`}</div>
+  <div class="card"><h3>Profil</h3>${field("p-name","Name",n,"Dein Name")}<button class="btn ghost" data-saveprofile>Namen speichern</button></div>
   <div class="card"><h3>Sicherung</h3><div class="muted small">Alle Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei, zum Beispiel in iCloud Drive.</div>
     <button class="btn ghost" id="export">Sicherung exportieren</button>
     <label class="btn ghost" for="import" style="text-align:center;display:block;cursor:pointer">Sicherung importieren</label>
-    <input type="file" id="import" accept=".json,application/json" hidden></div>`;
+    <input type="file" id="import" accept=".json,application/json" hidden></div>
+  ${storageOk?"":`<div class="banner">Speichern auf diesem Gerät ist fehlgeschlagen. Mach eine Sicherung.</div>`}`;
 }
 
 function vBows(){
-  return `<h2>Meine Bögen</h2><div class="list">${BOWS.map(b=>`<button class="item" data-bow="${b.id}"><div><div class="t">${esc(b.name)}</div><div class="muted small">${esc(b.type)} · ${esc(b.length)}</div><div class="accent small">${esc(b.measuredWeight)}</div></div><span class="chev">›</span></button>`).join("")}</div>`;
+  return `<div class="row"><h2>Meine Bögen</h2><button class="btn small" data-newbow>+ Bogen</button></div>
+  ${data.bows.length?`<div class="list">${data.bows.map(b=>`<button class="item" data-bow="${b.id}"><div><div class="t">${esc(b.name)}</div><div class="muted small">${esc(b.type)} · ${esc(b.length)}</div><div class="accent small">${esc(b.measuredWeight)}</div></div><span class="chev">›</span></button>`).join("")}</div>`:
+  `<div class="list"><div class="empty"><div style="font-weight:600">Noch kein Bogen</div><div class="muted">Lege deinen ersten Bogen an. Danach kannst du Trainings erfassen.</div></div></div>`}`;
 }
 function vBow(b){
-  return `<button class="back" data-back>‹ Bögen</button><h2>${esc(b.name)}</h2>
+  return `<button class="back" data-back>‹ Bögen</button><div class="row"><h2>${esc(b.name)}</h2><button class="btn small ghost" data-editbow="${b.id}">Bearbeiten</button></div>
   <div class="sec">Bogen</div><div class="list">${kv("Typ",b.type)}${kv("Länge",b.length)}${kv("Herstellergewicht",b.nominalWeight)}${kv("Gemessen auf den Fingern",b.measuredWeight)}${kv("Standhöhe",b.braceHeight)}${kv("Mindest-GPP",b.minimumGPP)}${kv("Sehne",b.string)}</div>
-  <div class="sec">Pfeilkonfigurationen</div><div class="list">${b.arrows.map(a=>`<div class="arrow"><div style="font-weight:600">${esc(a.name)}</div><div>Spine ${esc(a.spine)} · ${esc(a.length)} · Spitze ${a.pointGrains} gr</div><div class="accent">Gesamtgewicht: ${num(a.totalGrains)} gr</div>${a.notes?`<div class="muted small">${esc(a.notes)}</div>`:""}</div>`).join("")}</div>`;
+  <div class="row"><div class="sec" style="margin:0">Pfeilkonfigurationen</div><button class="btn small ghost" data-newarrow="${b.id}">+ Pfeilsetup</button></div>
+  ${b.arrows.length?`<div class="list">${b.arrows.map((a,i)=>`<div class="arrow"><div style="font-weight:600">${esc(a.name)}</div><div>Spine ${esc(a.spine)} · ${esc(a.length)} · Spitze ${a.pointGrains} gr</div><div class="accent">Gesamtgewicht: ${num(a.totalGrains)} gr</div>${a.notes?`<div class="muted small">${esc(a.notes)}</div>`:""}<div class="acts" style="margin-top:6px"><button class="btn small ghost" data-editarrow="${b.id}:${i}">Bearbeiten</button></div></div>`).join("")}</div>`:`<div class="list"><div class="empty muted">Noch kein Pfeilsetup.</div></div>`}`;
+}
+function vBowEdit(id){
+  const nw=id==="new", b=nw?{name:"",type:"",length:"",nominalWeight:"",measuredWeight:"",braceHeight:"",minimumGPP:"",string:""}:bowById(id);
+  return `<button class="back" data-back>‹ Abbrechen</button><h2>${nw?"Bogen anlegen":"Bogen bearbeiten"}</h2>
+  <div class="card">${field("b-name","Name",b.name,"z. B. Mein Recurve")}${field("b-type","Typ",b.type,"z. B. ILF-Recurve")}${field("b-length","Länge",b.length,"z. B. 64″")}${field("b-nom","Herstellergewicht",b.nominalWeight,"z. B. 40 lb")}${field("b-meas","Gemessen auf den Fingern",b.measuredWeight,"z. B. 44–46# auf den Fingern")}${field("b-brace","Standhöhe",b.braceHeight,"z. B. 8–8,25″")}${field("b-gpp","Mindest-GPP",b.minimumGPP,"z. B. 7")}${field("b-str","Sehne",b.string,"z. B. 14-strang Flämisch")}</div>
+  <button class="btn" data-savebow="${id}">Speichern</button>
+  ${nw?"":confirmId==="bow:"+id?`<div class="hint">Der Bogen und seine Pfeilsetups werden gelöscht. Bisherige Trainings bleiben erhalten.</div><div class="grid"><button class="btn ghost" data-cancel>Abbrechen</button><button class="btn danger" data-delbow="${id}">Wirklich löschen</button></div>`:`<button class="btn danger" data-askdel="bow:${id}">Bogen löschen</button>`}`;
+}
+function vArrowEdit(bid,idx){
+  const b=bowById(bid), nw=idx===null, a=nw?{name:"",spine:"",length:"",pointGrains:"",totalGrains:"",notes:""}:b.arrows[idx];
+  const key="arrow:"+bid+":"+idx;
+  return `<button class="back" data-back>‹ Abbrechen</button><h2>${nw?"Pfeilsetup anlegen":"Pfeilsetup bearbeiten"}</h2><div class="muted small">${esc(b.name)}</div>
+  <div class="card">${field("a-name","Name",a.name,"z. B. Skylon Frontier")}${field("a-spine","Spine",a.spine,"z. B. 500","numeric")}${field("a-len","Länge",a.length,"z. B. 30″")}${field("a-pt","Spitzengewicht (gr)",a.pointGrains,"z. B. 125","decimal")}${field("a-tot","Gesamtgewicht (gr)",a.totalGrains,"z. B. 339,5","decimal")}${field("a-notes","Notizen",a.notes,"z. B. Natürliche Federn")}</div>
+  <button class="btn" data-savearrow="${bid}:${nw?"":idx}">Speichern</button>
+  ${nw?"":confirmId===key?`<div class="grid"><button class="btn ghost" data-cancel>Abbrechen</button><button class="btn danger" data-delarrow="${bid}:${idx}">Wirklich löschen</button></div>`:`<button class="btn danger" data-askdel="${key}">Pfeilsetup löschen</button>`}`;
 }
 
 function stepper(key,label,unit,min,max,step=1){
   return `<div class="field"><div class="lab">${label}</div><div class="stepper"><button type="button" data-step="${key}" data-d="-${step}" aria-label="${label} verringern">−</button><output id="o-${key}">${form[key]}${unit}</output><button type="button" data-step="${key}" data-d="${step}" aria-label="${label} erhöhen">+</button></div></div>`;
 }
 function rating(key,label,low,high){
-  return `<div class="field"><div class="row"><span class="lab" style="color:var(--fg)">${label}</span><span class="accent" id="r-${key}">${form[key]}/5</span></div>
+  return `<div class="field"><div class="row"><span class="lab" style="color:var(--fg)">${label}</span><span class="accent">${form[key]}/5</span></div>
   <div class="seg" role="group" aria-label="${label}">${[1,2,3,4,5].map(n=>`<button type="button" data-rate="${key}" data-v="${n}" aria-pressed="${form[key]===n}">${n}</button>`).join("")}</div>
   <div class="ends"><span>${low}</span><span>${high}</span></div></div>`;
 }
 const LIM={distance:[5,100],arrows:[1,300],ends:[1,100],duration:[5,300]};
 
 function vAdd(){
+  if(!data.bows.length) return `<h2>Training erfassen</h2><div class="list"><div class="empty"><div style="font-weight:600">Erst einen Bogen anlegen</div><div class="muted">Für ein Training brauchst du mindestens einen Bogen.</div></div></div><button class="btn" data-newbow>Bogen anlegen</button>`;
   const b=bowById(form.bowId);
   return `<h2>Training erfassen</h2>
   <div class="sec">Einheit</div>
   <div class="card">
     <div class="field"><label for="f-date">Datum und Uhrzeit</label><input type="datetime-local" id="f-date" value="${form.date||nowLocal()}"></div>
-    <div class="field"><label for="f-bow">Bogen</label><select id="f-bow"><option value="">Bogen auswählen</option>${BOWS.map(x=>`<option value="${x.id}"${x.id===form.bowId?" selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
-    <div class="field"><label for="f-setup">Pfeilsetup</label><select id="f-setup"><option value="">Nicht angegeben</option>${b?b.arrows.map(a=>{const v=a.name+" / "+a.spine;return `<option value="${esc(v)}"${v===form.setup?" selected":""}>${esc(a.name)} · ${a.spine} / ${a.pointGrains} gr</option>`}).join(""):""}</select></div>
+    <div class="field"><label for="f-bow">Bogen</label><select id="f-bow"><option value="">Bogen auswählen</option>${data.bows.map(x=>`<option value="${x.id}"${x.id===form.bowId?" selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="f-setup">Pfeilsetup</label><select id="f-setup"><option value="">Nicht angegeben</option>${b?b.arrows.map(a=>{const v=a.name+" / "+a.spine;return `<option value="${esc(v)}"${v===form.setup?" selected":""}>${esc(a.name)} · ${esc(a.spine)} / ${a.pointGrains} gr</option>`}).join(""):""}</select></div>
     ${stepper("distance","Distanz"," m",...LIM.distance,5)}${stepper("arrows","Pfeile","",...LIM.arrows)}${stepper("ends","Passen","",...LIM.ends)}${stepper("duration","Dauer"," Min.",...LIM.duration,5)}
   </div>
   <div class="sec">Ergebnis</div>
@@ -207,62 +244,38 @@ function vAdd(){
 }
 
 function vLog(){
-  if(!sessions.length) return `<h2>Trainingsverlauf</h2><div class="list"><div class="empty"><div style="font-weight:600">Noch keine Einheiten</div><div class="muted">Deine gespeicherten Trainings erscheinen hier.</div></div></div>`;
-  return `<h2>Trainingsverlauf</h2><div class="list">${sessions.map(s=>`<button class="item" data-ses="${s.id}"><div><div class="t">${esc(bowById(s.bowId)?.name||"Unbekannter Bogen")}</div><div class="muted small">${fmt(s.date)}</div><div class="small">${s.arrows} Pfeile · ${s.distance} m · Kontrolle ${s.control}/5</div></div><span class="chev">›</span></button>`).join("")}</div>`;
+  if(!data.sessions.length) return `<h2>Trainingsverlauf</h2><div class="list"><div class="empty"><div style="font-weight:600">Noch keine Einheiten</div><div class="muted">Deine gespeicherten Trainings erscheinen hier.</div></div></div>`;
+  return `<h2>Trainingsverlauf</h2><div class="list">${data.sessions.map(s=>`<button class="item" data-ses="${s.id}"><div><div class="t">${esc(bowName(s))}</div><div class="muted small">${fmt(s.date)}</div><div class="small">${s.arrows} Pfeile · ${s.distance} m · Kontrolle ${s.control}/5</div></div><span class="chev">›</span></button>`).join("")}</div>`;
 }
 function vSession(s){
   return `<button class="back" data-back>‹ Verlauf</button><h2>Training</h2>
-  <div class="sec">Einheit</div><div class="list">${kv("Bogen",bowById(s.bowId)?.name||"Unbekannt")}${kv("Datum",fmt(s.date,true))}${kv("Distanz",s.distance+" m")}${kv("Pfeile / Passen",s.arrows+" / "+s.ends)}${kv("Dauer",s.duration+" Min.")}${kv("Treffer",s.hits)}${kv("Pfeilsetup",s.setup||"Nicht angegeben")}</div>
+  <div class="sec">Einheit</div><div class="list">${kv("Bogen",bowName(s))}${kv("Datum",fmt(s.date,true))}${kv("Distanz",s.distance+" m")}${kv("Pfeile / Passen",s.arrows+" / "+s.ends)}${kv("Dauer",s.duration+" Min.")}${kv("Treffer",s.hits)}${kv("Pfeilsetup",s.setup||"Nicht angegeben")}</div>
   <div class="sec">Bewertungen</div><div class="list">${kv("Gruppierung",s.group+"/5")}${kv("Technik",s.tech+"/5")}${kv("Kontrolle",s.control+"/5")}${kv("Ermüdung",s.fatigue+"/5")}${kv("Schussgefühl",s.comfort+"/5")}</div>
   <div class="sec">Notizen</div><div class="card" style="white-space:pre-wrap">${esc(s.notes||"Keine Notizen")}</div>
-  ${confirmDel===s.id?`<div class="grid"><button class="btn ghost" data-cancel>Abbrechen</button><button class="btn danger" data-del="${s.id}">Wirklich löschen</button></div>`:`<button class="btn danger" data-askdel="${s.id}">Einheit löschen</button>`}`;
+  ${confirmId==="ses:"+s.id?`<div class="grid"><button class="btn ghost" data-cancel>Abbrechen</button><button class="btn danger" data-del="${s.id}">Wirklich löschen</button></div>`:`<button class="btn danger" data-askdel="ses:${s.id}">Einheit löschen</button>`}`;
 }
 
 function render(){
-  const app=document.getElementById("app");
+  const app=document.getElementById("app"), nav=document.getElementById("tabs");
   const keepY=window.scrollY;
+  if(!data.profile){app.innerHTML=vOnboarding();nav.hidden=true;return}
+  nav.hidden=false;
   let html;
-  if(tab==="bows"&&view) html=vBow(bowById(view));
-  else if(tab==="log"&&view&&sessions.find(s=>s.id===view)) html=vSession(sessions.find(s=>s.id===view));
-  else html={home:vHome,bows:vBows,add:vAdd,log:vLog}[tab]();
-  const typing=document.activeElement&&["f-notes","f-date"].includes(document.activeElement.id);
-  if(tab==="add"&&typing) return; // laufende Eingabe nicht stören
+  const v=view;
+  if(tab==="bows"&&v){
+    if(v.t==="bow"&&bowById(v.id))html=vBow(bowById(v.id));
+    else if(v.t==="bowEdit")html=vBowEdit(v.id);
+    else if(v.t==="arrowEdit"&&bowById(v.bow))html=vArrowEdit(v.bow,v.idx);
+  }
+  if(!html&&tab==="log"&&v&&v.t==="ses"&&data.sessions.find(s=>s.id===v.id))html=vSession(data.sessions.find(s=>s.id===v.id));
+  if(!html){view=null;html={home:vHome,bows:vBows,add:vAdd,log:vLog}[tab]()}
   app.innerHTML=html;
-  document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${ICONS[k==="home"?"home":k]}${l}</button>`).join("");
+  nav.innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${ICONS[k]}${l}</button>`).join("");
   window.scrollTo(0,keepY);
 }
+function go(t,v=null,top=true){tab=t;view=v;confirmId=null;render();if(top)window.scrollTo(0,0)}
 
 /* ---------- Ereignisse ---------- */
-document.addEventListener("click",async e=>{
-  const t=e.target.closest("button"); if(!t) return;
-  const d=t.dataset;
-  if(d.tab){tab=d.tab;view=null;confirmDel=null;render();window.scrollTo(0,0)}
-  else if(d.bow){view=d.bow;render();window.scrollTo(0,0)}
-  else if(d.ses){view=d.ses;confirmDel=null;render();window.scrollTo(0,0)}
-  else if("back" in d){view=null;confirmDel=null;render();window.scrollTo(0,0)}
-  else if(d.askdel){confirmDel=d.askdel;render()}
-  else if("cancel" in d){confirmDel=null;render()}
-  else if(d.del){await removeSession(d.del);view=null;confirmDel=null;toast("Einheit gelöscht");render();window.scrollTo(0,0)}
-  else if(d.step){
-    const k=d.step,v=form[k]+Number(d.d);
-    const [lo,hi]=k==="hits"?[0,form.arrows]:LIM[k];
-    form[k]=Math.min(hi,Math.max(lo,v));
-    if(k==="arrows"&&form.hits>form.arrows)form.hits=form.arrows;
-    keepFields(); render();
-  }
-  else if(d.rate){form[d.rate]=Number(d.v);keepFields();render()}
-  else if(t.id==="save"&&form.bowId){
-    keepFields();
-    const ts=dateEdited&&form.date?new Date(form.date).getTime():Date.now();
-    const s={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)),
-      date:ts,bowId:form.bowId,distance:form.distance,arrows:form.arrows,ends:form.ends,duration:form.duration,
-      hits:Math.min(form.hits,form.arrows),group:form.group,tech:form.tech,control:form.control,fatigue:form.fatigue,
-      comfort:form.comfort,setup:form.setup,notes:form.notes};
-    form={...DEFAULT};dateEdited=false;
-    await saveSession(s);
-    toast("Gespeichert");render();window.scrollTo(0,0);
-  }
-});
 function keepFields(){
   const g=id=>document.getElementById(id);
   if(g("f-notes"))form.notes=g("f-notes").value;
@@ -270,35 +283,117 @@ function keepFields(){
   if(g("f-setup"))form.setup=g("f-setup").value;
   if(g("f-date")&&dateEdited)form.date=g("f-date").value;
 }
-document.addEventListener("change",e=>{
-  if(e.target.id==="f-date"){dateEdited=true;form.date=e.target.value}
-  if(e.target.id==="f-bow"){form.bowId=e.target.value;form.setup="";keepFields();render()}
-  if(e.target.id==="f-setup")form.setup=e.target.value;
+function goBack(){
+  if(tab==="bows"&&view){
+    if(view.t==="arrowEdit")return go("bows",{t:"bow",id:view.bow});
+    if(view.t==="bowEdit"&&view.id!=="new")return go("bows",{t:"bow",id:view.id});
+  }
+  go(tab,null);
+}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  const d=t.dataset;
+  if(d.tab)go(d.tab);
+  else if(d.start){
+    data.profile={name:val("ob-name")};
+    data.bows=d.start==="template"?copyTemplate():[];
+    save();go("home");
+  }
+  else if("saveprofile" in d){data.profile.name=val("p-name");save();toast("Name gespeichert");render()}
+  else if(d.bow)go("bows",{t:"bow",id:d.bow});
+  else if("newbow" in d)go("bows",{t:"bowEdit",id:"new"});
+  else if(d.editbow)go("bows",{t:"bowEdit",id:d.editbow});
+  else if(d.savebow){
+    const name=val("b-name");
+    if(!name){toast("Bitte einen Namen eingeben");return}
+    const f={name,type:val("b-type"),length:val("b-length"),nominalWeight:val("b-nom"),measuredWeight:val("b-meas"),braceHeight:val("b-brace"),minimumGPP:val("b-gpp"),string:val("b-str")};
+    let id=d.savebow;
+    if(id==="new"){id="b"+uid().slice(0,8);data.bows.push({id,...f,arrows:[]})}
+    else Object.assign(bowById(id),f);
+    save();toast("Bogen gespeichert");go("bows",{t:"bow",id});
+  }
+  else if(d.delbow){
+    const b=bowById(d.delbow);
+    data.sessions.forEach(s=>{if(s.bowId===b.id&&!s.bowName)s.bowName=b.name});
+    data.bows=data.bows.filter(x=>x.id!==b.id);
+    if(form.bowId===b.id)form.bowId="";
+    save();toast("Bogen gelöscht");go("bows");
+  }
+  else if(d.newarrow)go("bows",{t:"arrowEdit",bow:d.newarrow,idx:null});
+  else if(d.editarrow){const [b,i]=d.editarrow.split(":");go("bows",{t:"arrowEdit",bow:b,idx:Number(i)})}
+  else if(d.savearrow){
+    const [bid,i]=d.savearrow.split(":"), b=bowById(bid), name=val("a-name");
+    if(!name){toast("Bitte einen Namen eingeben");return}
+    const a={name,spine:val("a-spine"),length:val("a-len"),pointGrains:Math.round(parseNum(val("a-pt"))),totalGrains:parseNum(val("a-tot")),notes:val("a-notes")};
+    if(i==="")b.arrows.push(a);else b.arrows[Number(i)]=a;
+    save();toast("Pfeilsetup gespeichert");go("bows",{t:"bow",id:bid});
+  }
+  else if(d.delarrow){
+    const [bid,i]=d.delarrow.split(":");bowById(bid).arrows.splice(Number(i),1);
+    save();toast("Pfeilsetup gelöscht");go("bows",{t:"bow",id:bid});
+  }
+  else if(d.ses)go("log",{t:"ses",id:d.ses});
+  else if("back" in d)goBack();
+  else if(d.askdel){confirmId=d.askdel;render()}
+  else if("cancel" in d){confirmId=null;render()}
+  else if(d.del){data.sessions=data.sessions.filter(s=>s.id!==d.del);save();toast("Einheit gelöscht");go("log")}
+  else if(d.step){
+    keepFields();
+    const k=d.step,v=form[k]+Number(d.d);
+    const [lo,hi]=k==="hits"?[0,form.arrows]:LIM[k];
+    form[k]=Math.min(hi,Math.max(lo,v));
+    if(k==="arrows"&&form.hits>form.arrows)form.hits=form.arrows;
+    render();
+  }
+  else if(d.rate){keepFields();form[d.rate]=Number(d.v);render()}
+  else if(t.id==="save"&&form.bowId){
+    keepFields();
+    const b=bowById(form.bowId);
+    const ts=dateEdited&&form.date?new Date(form.date).getTime():Date.now();
+    data.sessions.unshift({id:uid(),date:ts,bowId:form.bowId,bowName:b?b.name:"",distance:form.distance,arrows:form.arrows,ends:form.ends,duration:form.duration,
+      hits:Math.min(form.hits,form.arrows),group:form.group,tech:form.tech,control:form.control,fatigue:form.fatigue,
+      comfort:form.comfort,setup:form.setup,notes:form.notes});
+    sortSessions();save();
+    form={...DEFAULT};dateEdited=false;
+    toast("Gespeichert");render();window.scrollTo(0,0);
+  }
+  else if(t.id==="export"){
+    const txt=JSON.stringify({app:"BogenManager",version:2,profile:data.profile,bows:data.bows,sessions:data.sessions},null,2);
+    const name="bogenmanager-sicherung-"+new Date().toISOString().slice(0,10)+".json";
+    const file=new File([txt],name,{type:"application/json"});
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}
+    catch(err){if(err&&err.name==="AbortError")return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    toast("Sicherung erstellt");
+  }
+});
+document.addEventListener("change",async e=>{
+  const id=e.target.id;
+  if(id==="f-date"){dateEdited=true;form.date=e.target.value}
+  else if(id==="f-bow"){keepFields();form.setup="";render()}
+  else if(id==="f-setup")form.setup=e.target.value;
+  else if(id==="import"&&e.target.files[0]){
+    try{
+      const d=JSON.parse(await e.target.files[0].text());
+      if(!d||!Array.isArray(d.sessions))throw 0;
+      if(!data.profile)data.profile=d.profile||{name:""};
+      if(Array.isArray(d.bows)){const hb=new Set(data.bows.map(b=>b.id));d.bows.forEach(b=>{if(b&&b.id&&!hb.has(b.id))data.bows.push(b)})}
+      else if(!data.bows.length)data.bows=copyTemplate();
+      const have=new Set(data.sessions.map(x=>x.id));let n=0;
+      for(const x of d.sessions){if(x&&x.id&&!have.has(x.id)&&x.bowId&&typeof x.date==="number"){data.sessions.push(x);n++}}
+      sortSessions();save();render();toast(n+" Einheiten importiert");
+    }catch{toast("Datei konnte nicht gelesen werden")}
+    e.target.value="";
+  }
 });
 document.addEventListener("input",e=>{if(e.target.id==="f-notes")form.notes=e.target.value});
 
-document.addEventListener("click",async e=>{
-  if(e.target.id!=="export")return;
-  const txt=JSON.stringify({app:"BogenManager",version:1,sessions},null,2);
-  const name="bogenmanager-sicherung-"+new Date().toISOString().slice(0,10)+".json";
-  const file=new File([txt],name,{type:"application/json"});
-  try{
-    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}
-  }catch(err){if(err&&err.name==="AbortError")return}
-  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
-  toast("Sicherung erstellt");
-});
-document.addEventListener("change",async e=>{
-  if(e.target.id!=="import"||!e.target.files[0])return;
-  try{
-    const d=JSON.parse(await e.target.files[0].text());
-    if(!d||!Array.isArray(d.sessions))throw 0;
-    const have=new Set(sessions.map(x=>x.id));let n=0;
-    for(const x of d.sessions){if(x&&x.id&&!have.has(x.id)&&x.bowId&&typeof x.date==="number"){sessions.push(x);n++}}
-    sortSessions();lsSave();render();toast(n+" Einheiten importiert");
-  }catch{toast("Datei konnte nicht gelesen werden")}
-});
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
-initStore();
+load();render();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch{}
+if("serviceWorker" in navigator){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!document.activeElement.matches("input,textarea"))location.reload()});
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
 </script>
 </body></html>
