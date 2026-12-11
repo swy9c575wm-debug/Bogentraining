@@ -87,6 +87,15 @@ nav button[aria-current=page]{color:var(--accent);font-weight:600}
 input[type=text],input[type=number],input:not([type]){background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;min-width:0}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .hint{font-size:.8rem;color:var(--muted)}
+[hidden]{display:none!important}
+.phwrap{overflow:auto;max-height:62vh;border-radius:12px;background:#000;-webkit-overflow-scrolling:touch}
+.phwrap canvas{display:block;touch-action:pan-x pan-y}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-width:34px;text-align:center;padding:4px 9px;border-radius:999px;background:var(--surface2);font-variant-numeric:tabular-nums;font-size:.85rem}
+.chip.zero{color:var(--muted)}
+.big{font:700 1.8rem/1 var(--font-display);color:var(--accent)}
+.zoom button{padding:7px 14px}
+.zoom button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
 </style>
 
 <main id="app" aria-live="polite"></main>
@@ -117,7 +126,7 @@ const copyTemplate=()=>JSON.parse(JSON.stringify(TEMPLATE_BOWS));
 const KEY="bogenmanager-data-v2", OLD="bogenmanager-sessions";
 let data={profile:null,bows:[],sessions:[]};
 let tab="home", view=null, confirmId=null, dateEdited=false, storageOk=true;
-const DEFAULT={bowId:"",date:"",distance:20,arrows:30,ends:10,duration:60,hits:0,group:3,tech:3,control:3,fatigue:2,comfort:3,setup:"",notes:""};
+const DEFAULT={scores:[],bowId:"",date:"",distance:20,arrows:30,ends:10,duration:60,hits:0,group:3,tech:3,control:3,fatigue:2,comfort:3,setup:"",notes:""};
 let form={...DEFAULT};
 
 function load(){
@@ -222,6 +231,12 @@ function rating(key,label,low,high){
 }
 const LIM={distance:[5,100],arrows:[1,300],ends:[1,100],duration:[5,300]};
 
+function pointsBlock(){
+  const n=form.scores.length, sum=form.scores.reduce((a,b)=>a+b,0);
+  return `<div class="field"><div class="lab">Punkte</div>${n?`<div class="row"><span class="big">${sum} Punkte</span><span class="muted small">${n} Pfeile · Ø ${num(sum/n)}</span></div>
+    <div class="chips">${form.scores.map(v=>`<span class="chip${v?"":" zero"}">${v||"M"}</span>`).join("")}</div>`:`<div class="hint">Noch keine Punkte erfasst. Fotografiere die Scheibe, um sie zu zählen.</div>`}
+    <div class="acts"><button type="button" class="btn small ghost" data-photo>${n?"Weitere Scheibe auswerten":"Foto auswerten"}</button>${n?`<button type="button" class="btn small ghost" data-clearscores>Punkte löschen</button>`:""}</div></div>`;
+}
 function vAdd(){
   if(!data.bows.length) return `<h2>Training erfassen</h2><div class="list"><div class="empty"><div style="font-weight:600">Erst einen Bogen anlegen</div><div class="muted">Für ein Training brauchst du mindestens einen Bogen.</div></div></div><button class="btn" data-newbow>Bogen anlegen</button>`;
   const b=bowById(form.bowId);
@@ -236,6 +251,7 @@ function vAdd(){
   <div class="sec">Ergebnis</div>
   <div class="card">
     <div class="field"><div class="lab">Treffer</div><div class="stepper"><button type="button" data-step="hits" data-d="-1" aria-label="Treffer verringern">−</button><output id="o-hits">${form.hits}</output><button type="button" data-step="hits" data-d="1" aria-label="Treffer erhöhen">+</button></div></div>
+    ${pointsBlock()}
     ${rating("group","Gruppierung","Schwach","Eng")}${rating("tech","Technik","Instabil","Sauber")}${rating("control","Kontrolle","Schwach","Sehr gut")}${rating("fatigue","Ermüdung","Keine","Stark")}${rating("comfort","Schussgefühl","Unangenehm","Sehr gut")}
   </div>
   <div class="sec">Notizen</div>
@@ -245,11 +261,11 @@ function vAdd(){
 
 function vLog(){
   if(!data.sessions.length) return `<h2>Trainingsverlauf</h2><div class="list"><div class="empty"><div style="font-weight:600">Noch keine Einheiten</div><div class="muted">Deine gespeicherten Trainings erscheinen hier.</div></div></div>`;
-  return `<h2>Trainingsverlauf</h2><div class="list">${data.sessions.map(s=>`<button class="item" data-ses="${s.id}"><div><div class="t">${esc(bowName(s))}</div><div class="muted small">${fmt(s.date)}</div><div class="small">${s.arrows} Pfeile · ${s.distance} m · Kontrolle ${s.control}/5</div></div><span class="chev">›</span></button>`).join("")}</div>`;
+  return `<h2>Trainingsverlauf</h2><div class="list">${data.sessions.map(s=>`<button class="item" data-ses="${s.id}"><div><div class="t">${esc(bowName(s))}</div><div class="muted small">${fmt(s.date)}</div><div class="small">${s.arrows} Pfeile · ${s.distance} m · Kontrolle ${s.control}/5${s.points!=null?" · "+s.points+" Punkte":""}</div></div><span class="chev">›</span></button>`).join("")}</div>`;
 }
 function vSession(s){
   return `<button class="back" data-back>‹ Verlauf</button><h2>Training</h2>
-  <div class="sec">Einheit</div><div class="list">${kv("Bogen",bowName(s))}${kv("Datum",fmt(s.date,true))}${kv("Distanz",s.distance+" m")}${kv("Pfeile / Passen",s.arrows+" / "+s.ends)}${kv("Dauer",s.duration+" Min.")}${kv("Treffer",s.hits)}${kv("Pfeilsetup",s.setup||"Nicht angegeben")}</div>
+  <div class="sec">Einheit</div><div class="list">${kv("Bogen",bowName(s))}${kv("Datum",fmt(s.date,true))}${kv("Distanz",s.distance+" m")}${kv("Pfeile / Passen",s.arrows+" / "+s.ends)}${kv("Dauer",s.duration+" Min.")}${kv("Treffer",s.hits)}${s.points!=null?kv("Punkte",s.points+" ("+(s.scores||[]).length+" Pfeile)"):""}${kv("Pfeilsetup",s.setup||"Nicht angegeben")}</div>
   <div class="sec">Bewertungen</div><div class="list">${kv("Gruppierung",s.group+"/5")}${kv("Technik",s.tech+"/5")}${kv("Kontrolle",s.control+"/5")}${kv("Ermüdung",s.fatigue+"/5")}${kv("Schussgefühl",s.comfort+"/5")}</div>
   <div class="sec">Notizen</div><div class="card" style="white-space:pre-wrap">${esc(s.notes||"Keine Notizen")}</div>
   ${confirmId==="ses:"+s.id?`<div class="grid"><button class="btn ghost" data-cancel>Abbrechen</button><button class="btn danger" data-del="${s.id}">Wirklich löschen</button></div>`:`<button class="btn danger" data-askdel="ses:${s.id}">Einheit löschen</button>`}`;
@@ -267,9 +283,11 @@ function render(){
     else if(v.t==="bowEdit")html=vBowEdit(v.id);
     else if(v.t==="arrowEdit"&&bowById(v.bow))html=vArrowEdit(v.bow,v.idx);
   }
+  if(!html&&tab==="add"&&v&&v.t==="photo")html=vPhoto();
   if(!html&&tab==="log"&&v&&v.t==="ses"&&data.sessions.find(s=>s.id===v.id))html=vSession(data.sessions.find(s=>s.id===v.id));
   if(!html){view=null;html={home:vHome,bows:vBows,add:vAdd,log:vLog}[tab]()}
   app.innerHTML=html;
+  if(tab==="add"&&view&&view.t==="photo")phRefresh();
   nav.innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${ICONS[k]}${l}</button>`).join("");
   window.scrollTo(0,keepY);
 }
@@ -352,7 +370,7 @@ document.addEventListener("click",async e=>{
     const ts=dateEdited&&form.date?new Date(form.date).getTime():Date.now();
     data.sessions.unshift({id:uid(),date:ts,bowId:form.bowId,bowName:b?b.name:"",distance:form.distance,arrows:form.arrows,ends:form.ends,duration:form.duration,
       hits:Math.min(form.hits,form.arrows),group:form.group,tech:form.tech,control:form.control,fatigue:form.fatigue,
-      comfort:form.comfort,setup:form.setup,notes:form.notes});
+      comfort:form.comfort,setup:form.setup,notes:form.notes,scores:form.scores,points:form.scores.length?form.scores.reduce((a,b)=>a+b,0):null});
     sortSessions();save();
     form={...DEFAULT};dateEdited=false;
     toast("Gespeichert");render();window.scrollTo(0,0);
@@ -387,6 +405,86 @@ document.addEventListener("change",async e=>{
   }
 });
 document.addEventListener("input",e=>{if(e.target.id==="f-notes")form.notes=e.target.value});
+
+/* ---------- Foto-Auswertung ---------- */
+let photo={img:null,step:0,cx:0,cy:0,r:0,hits:[],zoom:1};
+const $=id=>document.getElementById(id);
+const ringScore=(d,r)=>d>r?0:Math.max(1,10-Math.floor(d/(r/10)));
+function vPhoto(){return `<button class="back" data-back>‹ Zurück zum Training</button><h2>Foto auswerten</h2><div id="ph-top" style="display:flex;flex-direction:column;gap:10px"></div><div class="phwrap" id="ph-wrap" hidden><canvas id="phc"></canvas></div><div id="ph-bot" style="display:flex;flex-direction:column;gap:10px"></div>`}
+function phTop(){
+  if(!photo.img)return `<div class="card"><div class="hint">Fotografiere die Scheibe möglichst gerade von vorn, mit der ganzen Scheibe im Bild. Das Foto wird nicht gespeichert, nur die Punkte.</div>
+    <label class="btn" for="ph-cam" style="text-align:center;display:block;cursor:pointer">Foto aufnehmen</label><input type="file" id="ph-cam" accept="image/*" capture="environment" hidden>
+    <label class="btn ghost" for="ph-lib" style="text-align:center;display:block;cursor:pointer">Foto aus der Mediathek</label><input type="file" id="ph-lib" accept="image/*" hidden></div>`;
+  const txt=["","<b>1 von 3:</b> Tippe auf die Mitte der Scheibe (Zehner).","<b>2 von 3:</b> Tippe auf den äußeren Rand des weißen Rings.","<b>3 von 3:</b> Tippe auf jedes Pfeilloch. Tippe auf eine Markierung, um sie zu entfernen."][photo.step];
+  return `<div class="banner">${txt}</div><div class="acts zoom"><span class="hint" style="align-self:center">Zoom</span>${[1,2,3].map(z=>`<button type="button" class="btn small ghost" data-zoom="${z}" aria-pressed="${photo.zoom===z}">${z}×</button>`).join("")}</div>`;
+}
+function phBot(){
+  if(!photo.img)return "";
+  if(photo.step<3)return photo.step===2?`<button class="btn ghost" data-phreset>Mitte neu setzen</button>`:"";
+  const sc=photo.hits.map(h=>h.s), sum=sc.reduce((a,b)=>a+b,0), n=sc.length;
+  return `<div class="card"><div class="row"><span class="big">${sum} Punkte</span><span class="muted small">${n} Pfeile${n?" · Ø "+num(sum/n):""}</span></div>
+    ${n?`<div class="chips">${sc.map(v=>`<span class="chip${v?"":" zero"}">${v||"M"}</span>`).join("")}</div>`:`<div class="hint">Noch keine Pfeile markiert.</div>`}</div>
+    <div class="grid"><button class="btn ghost" data-phundo>Rückgängig</button><button class="btn ghost" data-phmiss>Fehlschuss (0)</button></div>
+    <button class="btn ghost" data-phreset>Scheibe neu einmessen</button>
+    <button class="btn" data-phapply${n?"":" disabled"}>Übernehmen (${sum} Punkte)</button>`;
+}
+function phRefresh(){
+  const t=$("ph-top");if(!t)return;
+  t.innerHTML=phTop();$("ph-bot").innerHTML=phBot();$("ph-wrap").hidden=!photo.img;drawPhoto();
+}
+function drawPhoto(){
+  const c=$("phc");if(!c||!photo.img)return;
+  const im=photo.img,sc=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
+  const w=Math.round(im.naturalWidth*sc),h=Math.round(im.naturalHeight*sc);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  c.style.width=(photo.zoom*100)+"%";c.style.height="auto";
+  const g=c.getContext("2d");g.drawImage(im,0,0,w,h);
+  const lw=Math.max(1.5,w/450);g.lineWidth=lw;
+  if(photo.step>=2){
+    g.strokeStyle="#ff8a2b";g.beginPath();g.moveTo(photo.cx-w*.02,photo.cy);g.lineTo(photo.cx+w*.02,photo.cy);g.moveTo(photo.cx,photo.cy-w*.02);g.lineTo(photo.cx,photo.cy+w*.02);g.stroke();
+  }
+  if(photo.step>=3){
+    for(let k=1;k<=10;k++){g.strokeStyle=k===10?"rgba(255,138,43,.95)":"rgba(255,138,43,.6)";g.lineWidth=k===10?lw*1.6:lw*.8;g.beginPath();g.arc(photo.cx,photo.cy,photo.r*k/10,0,Math.PI*2);g.stroke()}
+  }
+  const mr=Math.max(7,w*.013);g.font="bold "+Math.round(mr*1.3)+"px sans-serif";g.textAlign="center";g.textBaseline="middle";
+  photo.hits.forEach(hh=>{if(hh.miss)return;g.lineWidth=lw;g.fillStyle="rgba(0,0,0,.6)";g.strokeStyle="#ff8a2b";g.beginPath();g.arc(hh.x,hh.y,mr,0,Math.PI*2);g.fill();g.stroke();g.fillStyle="#fff";g.fillText(hh.s,hh.x,hh.y+1)});
+}
+function loadPhoto(file){
+  if(!file)return;
+  const im=new Image();
+  im.onload=()=>{photo={img:im,step:1,cx:0,cy:0,r:0,hits:[],zoom:1};phRefresh()};
+  im.onerror=()=>toast("Foto konnte nicht geladen werden");
+  im.src=URL.createObjectURL(file);
+}
+document.addEventListener("click",e=>{
+  if(e.target.id!=="phc")return;
+  const c=e.target,rc=c.getBoundingClientRect(),x=(e.clientX-rc.left)*c.width/rc.width,y=(e.clientY-rc.top)*c.height/rc.height;
+  if(photo.step===1){photo.cx=x;photo.cy=y;photo.step=2}
+  else if(photo.step===2){const r=Math.hypot(x-photo.cx,y-photo.cy);if(r<10)return;photo.r=r;photo.step=3}
+  else if(photo.step===3){
+    const tol=c.width*.02,i=photo.hits.findIndex(h=>!h.miss&&Math.hypot(h.x-x,h.y-y)<tol);
+    if(i>=0)photo.hits.splice(i,1);else photo.hits.push({x,y,s:ringScore(Math.hypot(x-photo.cx,y-photo.cy),photo.r)});
+  }
+  phRefresh();
+});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if("photo" in d){keepFields();photo={img:null,step:0,cx:0,cy:0,r:0,hits:[],zoom:1};go("add",{t:"photo"})}
+  else if("clearscores" in d){keepFields();form.scores=[];form.hits=0;render()}
+  else if(d.zoom){photo.zoom=Number(d.zoom);phRefresh()}
+  else if("phundo" in d){photo.hits.pop();phRefresh()}
+  else if("phmiss" in d){photo.hits.push({miss:true,s:0});phRefresh()}
+  else if("phreset" in d){photo.step=1;photo.hits=[];phRefresh()}
+  else if("phapply" in d){
+    form.scores=form.scores.concat(photo.hits.map(h=>h.s));
+    const n=form.scores.length;
+    form.hits=form.scores.filter(v=>v>0).length;
+    if(form.arrows<n)form.arrows=Math.min(300,n);
+    photo={img:null,step:0,cx:0,cy:0,r:0,hits:[],zoom:1};
+    toast("Punkte übernommen");go("add",null);
+  }
+});
+document.addEventListener("change",e=>{if(e.target.id==="ph-cam"||e.target.id==="ph-lib"){loadPhoto(e.target.files[0]);e.target.value=""}});
 
 load();render();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch{}
