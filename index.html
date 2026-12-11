@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14120f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BogenManager">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>BogenManager</title>
+<style>
+html{-webkit-text-size-adjust:100%}body{margin:0;padding-top:env(safe-area-inset-top,0px)}
+/* Layout: eine Spalte wie eine Handy-App, feste Tab-Leiste unten, Detailansichten ersetzen die Liste */
+:root{
+  --bg:#f4f2ef; --surface:#ffffff; --surface2:#ebe7e2; --fg:#201c18; --muted:#6d655d;
+  --accent:#c4540a; --accent-fg:#ffffff; --line:#d9d3cb; --danger:#b3261e;
+  --font-display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14120f; --surface:#1f1c18; --surface2:#2b2722; --fg:#f1ece5; --muted:#a39a8f;
+  --accent:#ff8a2b; --accent-fg:#1a0f05; --line:#35302a; --danger:#ff7b72; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14120f; --surface:#1f1c18; --surface2:#2b2722; --fg:#f1ece5; --muted:#a39a8f;
+  --accent:#ff8a2b; --accent-fg:#1a0f05; --line:#35302a; --danger:#ff7b72; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--font-body);
+  padding-block:0 84px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:560px;margin:0 auto;padding-top:20px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{margin:0;font-family:var(--font-display);letter-spacing:.01em;text-wrap:balance}
+h1{font-size:2.3rem;line-height:1}
+h2{font-size:1.5rem}
+.eyebrow{font:600 .72rem var(--font-body);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.muted{color:var(--muted)} .small{font-size:.82rem}
+.accent{color:var(--accent)}
+.card{background:var(--surface);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:1.15rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.metric{background:var(--surface);border-radius:14px;padding:14px 16px;min-width:0}
+.metric b{display:block;font:700 2.2rem/1 var(--font-display);font-variant-numeric:tabular-nums}
+.metric span{font-size:.8rem;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.row>*{min-width:0}
+.list{background:var(--surface);border-radius:14px;overflow:hidden}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 16px;
+  background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.item:first-child{border-top:0}
+.item:hover{background:var(--surface2)}
+.item .t{font-weight:600} .chev{color:var(--muted);flex:none}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:10px 16px;border-top:1px solid var(--line)}
+.kv:first-child{border-top:0}
+.kv span:first-child{color:var(--muted)} .kv span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.sec{font:600 .72rem var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:6px 4px -6px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:12px;padding:14px;font-weight:600;cursor:pointer;width:100%}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:var(--surface2);color:var(--fg)}
+.btn.danger{background:none;color:var(--danger);border:1px solid var(--danger)}
+.back{background:none;border:0;color:var(--accent);padding:4px 0;cursor:pointer;font-weight:600;align-self:flex-start}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.field>.lab{font-size:.85rem;color:var(--muted)}
+input[type=datetime-local],select,textarea{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;min-width:0}
+textarea{min-height:92px;resize:vertical}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface2);border-radius:10px;padding:4px}
+.stepper button{width:44px;height:40px;border:0;border-radius:8px;background:var(--surface);font-size:1.3rem;cursor:pointer}
+.stepper output{font-weight:600;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--surface2);border-radius:10px;padding:4px}
+.seg button{border:0;border-radius:7px;background:none;padding:9px 0;cursor:pointer;font-variant-numeric:tabular-nums}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg);font-weight:600}
+.ends{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
+.arrow{padding:12px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.arrow:first-child{border-top:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:5}
+nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:var(--muted);font-size:.7rem;cursor:pointer}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--accent);font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);
+  padding:10px 16px;border-radius:999px;font-weight:600;z-index:9}
+.empty{padding:28px 16px;text-align:center;display:flex;flex-direction:column;gap:6px}
+.banner{font-size:.8rem;color:var(--muted);background:var(--surface2);border-radius:10px;padding:8px 12px}
+</style>
+
+<main id="app" aria-live="polite"></main>
+<nav id="tabs" aria-label="Hauptmenü"></nav>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script>
+"use strict";
+/* ---------- Stammdaten (aus der Swift-App übernommen) ---------- */
+const A=(name,spine,length,pointGrains,totalGrains,notes)=>({name,spine,length,pointGrains,totalGrains,notes});
+const BOWS=[
+ {id:"lark",name:"White Feather LARK 21″",type:"ILF-Recurve",length:"64″",nominalWeight:"40 lb",measuredWeight:"44–46# auf den Fingern",braceHeight:"8–8,25″",minimumGPP:"6,5",string:"Nicht hinterlegt",
+  arrows:[A("Skylon Frontier","500","30″",125,339.5,"Natürliche Federn")]},
+ {id:"mohawk",name:"Bodnik Mohawk",type:"Take-down-Recurve",length:"62″",nominalWeight:"45 lb",measuredWeight:"46–48# auf den Fingern",braceHeight:"7,8–8,2″",minimumGPP:"7",string:"14-strang Flämisch",
+  arrows:[A("Amazon-Pfeil","550","30″",92,520.9,"Natürliche Federn; bewährte Gruppierung auf 20–30 m"),A("Skylon Frontier","500","30″",125,339.5,"Natürliche Federn")]},
+ {id:"symphony",name:"Black Stallion Symphony",type:"Einteiliger Hybridbogen",length:"66″",nominalWeight:"30 lb",measuredWeight:"30–32# auf den Fingern",braceHeight:"7–7,5″",minimumGPP:"7",string:"12 Strang",
+  arrows:[A("Skylon Frontier","700","30″",80,267.7,"Natürliche Federn"),A("Skylon Frontier","800","30″",70,255.5,"Natürliche Federn")]},
+ {id:"moonstone",name:"Jackalope Moonstone Carbon",type:"Einteiliger Recurve",length:"60″",nominalWeight:"45 lb",measuredWeight:"50–52# auf den Fingern",braceHeight:"8–8,5″",minimumGPP:"7,2",string:"16 Strang Dacron",
+  arrows:[A("Skylon Frontier","500","30″",125,339.5,"Natürliche Federn"),A("Bentwood","400","30,5″",100,377.2,"Parabolische Naturfedern")]},
+ {id:"moonstick",name:"Jackalope Moonstick Carbon",type:"Einteiliger Recurve",length:"50″",nominalWeight:"40 lb",measuredWeight:"41–43# auf den Fingern",braceHeight:"7,5″",minimumGPP:"7,2",string:"Nicht hinterlegt",
+  arrows:[A("Skylon Frontier","600","30″",125,317,"Natürliche Federn; Test-/Vergleichskonfiguration"),A("Skylon Frontier","700","30″",125,312.7,"Natürliche Federn; Test-/Vergleichskonfiguration")]},
+ {id:"hunter",name:"BlackHunter",type:"Take-down-Recurve",length:"60″",nominalWeight:"50 lb",measuredWeight:"53–55# auf den Fingern",braceHeight:"7,5–8″",minimumGPP:"7",string:"16-strang Flämisch",
+  arrows:[A("Bentwood","400","30,5″",125,402.2,"Parabolische Naturfedern")]}
+];
+const bowById=id=>BOWS.find(b=>b.id===id);
+
+/* ---------- Zustand und Speicherung ---------- */
+let sessions=[], tab="home", view=null, confirmDel=null, storageNote="", dateEdited=false;
+const DEFAULT={bowId:"",date:"",distance:20,arrows:30,ends:10,duration:60,hits:0,group:3,tech:3,control:3,fatigue:2,comfort:3,setup:"",notes:""};
+let form={...DEFAULT};
+const LS="bogenmanager-sessions";
+
+function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||"[]")}catch{return []}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(sessions))}catch{}}
+function sortSessions(){sessions.sort((a,b)=>b.date-a.date)}
+
+async function initStore(){
+  sessions=lsLoad(); sortSessions(); storageNote=""; render();
+}
+async function saveSession(s){
+  sessions.unshift(s); sortSessions(); lsSave();
+}
+async function removeSession(id){
+  sessions=sessions.filter(s=>s.id!==id); lsSave();
+}
+
+/* ---------- Hilfen ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(t,long)=>new Date(t).toLocaleString("de-DE",long?{dateStyle:"long",timeStyle:"short"}:{dateStyle:"medium",timeStyle:"short"});
+const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const num=(n,d=1)=>n.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2400)}
+const ICONS={
+ home:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+ bows:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg>',
+ add:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+ log:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>'};
+const TABS=[["home","Übersicht"],["bows","Bögen"],["add","Training"],["log","Verlauf"]];
+
+/* ---------- Ansichten ---------- */
+const kv=(k,v)=>`<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`;
+
+function vHome(){
+  const arrows=sessions.reduce((a,s)=>a+s.arrows,0);
+  const avg=sessions.length?sessions.reduce((a,s)=>a+s.control,0)/sessions.length:0;
+  const last=sessions[0];
+  return `<div><div class="eyebrow">BogenManager</div><h1>Dein Trainingscockpit</h1><p class="muted" style="margin:6px 0 0">Material, Training und Entwicklung an einem Ort.</p></div>
+  <div class="grid">
+    <div class="metric"><b>${BOWS.length}</b><span>Bögen</span></div>
+    <div class="metric"><b>${sessions.length}</b><span>Einheiten</span></div>
+    <div class="metric"><b>${arrows}</b><span>Pfeile</span></div>
+    <div class="metric"><b>${sessions.length?num(avg)+"/5":"–"}</b><span>Ø Kontrolle</span></div>
+  </div>
+  <div class="card"><h3>Zuletzt trainiert</h3>${last?`
+    <div style="font-weight:600">${esc(bowById(last.bowId)?.name||"Unbekannter Bogen")}</div>
+    <div class="muted small">${fmt(last.date)}</div>
+    <div>${last.arrows} Pfeile · ${last.distance} m · ${last.duration} Min.</div>`:
+    `<div class="muted">Noch keine Trainingseinträge. Erfasse deine erste Einheit über „Training“.</div>`}</div>
+  <div class="card"><h3>Deine sechs Bögen</h3>${BOWS.map(b=>`<div class="row"><div><div style="font-weight:600">${esc(b.name)}</div><div class="muted small">${esc(b.length)} · ${esc(b.measuredWeight)}</div></div><div class="accent small" style="white-space:nowrap">${b.arrows.length} Pfeilsets</div></div>`).join("")}</div>
+  <div class="card"><h3>Sicherung</h3><div class="muted small">Alle Daten liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei, zum Beispiel in iCloud Drive.</div>
+    <button class="btn ghost" id="export">Sicherung exportieren</button>
+    <label class="btn ghost" for="import" style="text-align:center;display:block;cursor:pointer">Sicherung importieren</label>
+    <input type="file" id="import" accept=".json,application/json" hidden></div>`;
+}
+
+function vBows(){
+  return `<h2>Meine Bögen</h2><div class="list">${BOWS.map(b=>`<button class="item" data-bow="${b.id}"><div><div class="t">${esc(b.name)}</div><div class="muted small">${esc(b.type)} · ${esc(b.length)}</div><div class="accent small">${esc(b.measuredWeight)}</div></div><span class="chev">›</span></button>`).join("")}</div>`;
+}
+function vBow(b){
+  return `<button class="back" data-back>‹ Bögen</button><h2>${esc(b.name)}</h2>
+  <div class="sec">Bogen</div><div class="list">${kv("Typ",b.type)}${kv("Länge",b.length)}${kv("Herstellergewicht",b.nominalWeight)}${kv("Gemessen auf den Fingern",b.measuredWeight)}${kv("Standhöhe",b.braceHeight)}${kv("Mindest-GPP",b.minimumGPP)}${kv("Sehne",b.string)}</div>
+  <div class="sec">Pfeilkonfigurationen</div><div class="list">${b.arrows.map(a=>`<div class="arrow"><div style="font-weight:600">${esc(a.name)}</div><div>Spine ${esc(a.spine)} · ${esc(a.length)} · Spitze ${a.pointGrains} gr</div><div class="accent">Gesamtgewicht: ${num(a.totalGrains)} gr</div>${a.notes?`<div class="muted small">${esc(a.notes)}</div>`:""}</div>`).join("")}</div>`;
+}
+
+function stepper(key,label,unit,min,max,step=1){
+  return `<div class="field"><div class="lab">${label}</div><div class="stepper"><button type="button" data-step="${key}" data-d="-${step}" aria-label="${label} verringern">−</button><output id="o-${key}">${form[key]}${unit}</output><button type="button" data-step="${key}" data-d="${step}" aria-label="${label} erhöhen">+</button></div></div>`;
+}
+function rating(key,label,low,high){
+  return `<div class="field"><div class="row"><span class="lab" style="color:var(--fg)">${label}</span><span class="accent" id="r-${key}">${form[key]}/5</span></div>
+  <div class="seg" role="group" aria-label="${label}">${[1,2,3,4,5].map(n=>`<button type="button" data-rate="${key}" data-v="${n}" aria-pressed="${form[key]===n}">${n}</button>`).join("")}</div>
+  <div class="ends"><span>${low}</span><span>${high}</span></div></div>`;
+}
+const LIM={distance:[5,100],arrows:[1,300],ends:[1,100],duration:[5,300]};
+
+function vAdd(){
+  const b=bowById(form.bowId);
+  return `<h2>Training erfassen</h2>
+  <div class="sec">Einheit</div>
+  <div class="card">
+    <div class="field"><label for="f-date">Datum und Uhrzeit</label><input type="datetime-local" id="f-date" value="${form.date||nowLocal()}"></div>
+    <div class="field"><label for="f-bow">Bogen</label><select id="f-bow"><option value="">Bogen auswählen</option>${BOWS.map(x=>`<option value="${x.id}"${x.id===form.bowId?" selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="f-setup">Pfeilsetup</label><select id="f-setup"><option value="">Nicht angegeben</option>${b?b.arrows.map(a=>{const v=a.name+" / "+a.spine;return `<option value="${esc(v)}"${v===form.setup?" selected":""}>${esc(a.name)} · ${a.spine} / ${a.pointGrains} gr</option>`}).join(""):""}</select></div>
+    ${stepper("distance","Distanz"," m",...LIM.distance,5)}${stepper("arrows","Pfeile","",...LIM.arrows)}${stepper("ends","Passen","",...LIM.ends)}${stepper("duration","Dauer"," Min.",...LIM.duration,5)}
+  </div>
+  <div class="sec">Ergebnis</div>
+  <div class="card">
+    <div class="field"><div class="lab">Treffer</div><div class="stepper"><button type="button" data-step="hits" data-d="-1" aria-label="Treffer verringern">−</button><output id="o-hits">${form.hits}</output><button type="button" data-step="hits" data-d="1" aria-label="Treffer erhöhen">+</button></div></div>
+    ${rating("group","Gruppierung","Schwach","Eng")}${rating("tech","Technik","Instabil","Sauber")}${rating("control","Kontrolle","Schwach","Sehr gut")}${rating("fatigue","Ermüdung","Keine","Stark")}${rating("comfort","Schussgefühl","Unangenehm","Sehr gut")}
+  </div>
+  <div class="sec">Notizen</div>
+  <div class="card"><textarea id="f-notes" aria-label="Notizen" placeholder="z. B. Anker, Rückenspannung, Ablass …">${esc(form.notes)}</textarea></div>
+  <button class="btn" id="save"${form.bowId?"":" disabled"}>Training speichern</button>`;
+}
+
+function vLog(){
+  if(!sessions.length) return `<h2>Trainingsverlauf</h2><div class="list"><div class="empty"><div style="font-weight:600">Noch keine Einheiten</div><div class="muted">Deine gespeicherten Trainings erscheinen hier.</div></div></div>`;
+  return `<h2>Trainingsverlauf</h2><div class="list">${sessions.map(s=>`<button class="item" data-ses="${s.id}"><div><div class="t">${esc(bowById(s.bowId)?.name||"Unbekannter Bogen")}</div><div class="muted small">${fmt(s.date)}</div><div class="small">${s.arrows} Pfeile · ${s.distance} m · Kontrolle ${s.control}/5</div></div><span class="chev">›</span></button>`).join("")}</div>`;
+}
+function vSession(s){
+  return `<button class="back" data-back>‹ Verlauf</button><h2>Training</h2>
+  <div class="sec">Einheit</div><div class="list">${kv("Bogen",bowById(s.bowId)?.name||"Unbekannt")}${kv("Datum",fmt(s.date,true))}${kv("Distanz",s.distance+" m")}${kv("Pfeile / Passen",s.arrows+" / "+s.ends)}${kv("Dauer",s.duration+" Min.")}${kv("Treffer",s.hits)}${kv("Pfeilsetup",s.setup||"Nicht angegeben")}</div>
+  <div class="sec">Bewertungen</div><div class="list">${kv("Gruppierung",s.group+"/5")}${kv("Technik",s.tech+"/5")}${kv("Kontrolle",s.control+"/5")}${kv("Ermüdung",s.fatigue+"/5")}${kv("Schussgefühl",s.comfort+"/5")}</div>
+  <div class="sec">Notizen</div><div class="card" style="white-space:pre-wrap">${esc(s.notes||"Keine Notizen")}</div>
+  ${confirmDel===s.id?`<div class="grid"><button class="btn ghost" data-cancel>Abbrechen</button><button class="btn danger" data-del="${s.id}">Wirklich löschen</button></div>`:`<button class="btn danger" data-askdel="${s.id}">Einheit löschen</button>`}`;
+}
+
+function render(){
+  const app=document.getElementById("app");
+  const keepY=window.scrollY;
+  let html;
+  if(tab==="bows"&&view) html=vBow(bowById(view));
+  else if(tab==="log"&&view&&sessions.find(s=>s.id===view)) html=vSession(sessions.find(s=>s.id===view));
+  else html={home:vHome,bows:vBows,add:vAdd,log:vLog}[tab]();
+  const typing=document.activeElement&&["f-notes","f-date"].includes(document.activeElement.id);
+  if(tab==="add"&&typing) return; // laufende Eingabe nicht stören
+  app.innerHTML=html;
+  document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}"${k===tab?' aria-current="page"':""}>${ICONS[k==="home"?"home":k]}${l}</button>`).join("");
+  window.scrollTo(0,keepY);
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  const d=t.dataset;
+  if(d.tab){tab=d.tab;view=null;confirmDel=null;render();window.scrollTo(0,0)}
+  else if(d.bow){view=d.bow;render();window.scrollTo(0,0)}
+  else if(d.ses){view=d.ses;confirmDel=null;render();window.scrollTo(0,0)}
+  else if("back" in d){view=null;confirmDel=null;render();window.scrollTo(0,0)}
+  else if(d.askdel){confirmDel=d.askdel;render()}
+  else if("cancel" in d){confirmDel=null;render()}
+  else if(d.del){await removeSession(d.del);view=null;confirmDel=null;toast("Einheit gelöscht");render();window.scrollTo(0,0)}
+  else if(d.step){
+    const k=d.step,v=form[k]+Number(d.d);
+    const [lo,hi]=k==="hits"?[0,form.arrows]:LIM[k];
+    form[k]=Math.min(hi,Math.max(lo,v));
+    if(k==="arrows"&&form.hits>form.arrows)form.hits=form.arrows;
+    keepFields(); render();
+  }
+  else if(d.rate){form[d.rate]=Number(d.v);keepFields();render()}
+  else if(t.id==="save"&&form.bowId){
+    keepFields();
+    const ts=dateEdited&&form.date?new Date(form.date).getTime():Date.now();
+    const s={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)),
+      date:ts,bowId:form.bowId,distance:form.distance,arrows:form.arrows,ends:form.ends,duration:form.duration,
+      hits:Math.min(form.hits,form.arrows),group:form.group,tech:form.tech,control:form.control,fatigue:form.fatigue,
+      comfort:form.comfort,setup:form.setup,notes:form.notes};
+    form={...DEFAULT};dateEdited=false;
+    await saveSession(s);
+    toast("Gespeichert");render();window.scrollTo(0,0);
+  }
+});
+function keepFields(){
+  const g=id=>document.getElementById(id);
+  if(g("f-notes"))form.notes=g("f-notes").value;
+  if(g("f-bow"))form.bowId=g("f-bow").value;
+  if(g("f-setup"))form.setup=g("f-setup").value;
+  if(g("f-date")&&dateEdited)form.date=g("f-date").value;
+}
+document.addEventListener("change",e=>{
+  if(e.target.id==="f-date"){dateEdited=true;form.date=e.target.value}
+  if(e.target.id==="f-bow"){form.bowId=e.target.value;form.setup="";keepFields();render()}
+  if(e.target.id==="f-setup")form.setup=e.target.value;
+});
+document.addEventListener("input",e=>{if(e.target.id==="f-notes")form.notes=e.target.value});
+
+document.addEventListener("click",async e=>{
+  if(e.target.id!=="export")return;
+  const txt=JSON.stringify({app:"BogenManager",version:1,sessions},null,2);
+  const name="bogenmanager-sicherung-"+new Date().toISOString().slice(0,10)+".json";
+  const file=new File([txt],name,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}
+  }catch(err){if(err&&err.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  toast("Sicherung erstellt");
+});
+document.addEventListener("change",async e=>{
+  if(e.target.id!=="import"||!e.target.files[0])return;
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!d||!Array.isArray(d.sessions))throw 0;
+    const have=new Set(sessions.map(x=>x.id));let n=0;
+    for(const x of d.sessions){if(x&&x.id&&!have.has(x.id)&&x.bowId&&typeof x.date==="number"){sessions.push(x);n++}}
+    sortSessions();lsSave();render();toast(n+" Einheiten importiert");
+  }catch{toast("Datei konnte nicht gelesen werden")}
+});
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
+initStore();
+</script>
+</body></html>
